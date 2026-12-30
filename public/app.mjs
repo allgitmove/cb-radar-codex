@@ -156,7 +156,8 @@ async function refresh(){
     latest=fuse(data,latest);live=true
     save('current',latest,true)
     pick('');showData(latest)
-    toast(`已更新 ${all.length} 只 · ${((performance.now()-start)/1000).toFixed(2)} 秒 · ${all.filter(b=>b.flow!=null).length} 只含净流入`)
+    const saved=all.filter(b=>b.flowAsOf).length
+    toast(`已更新 ${all.length} 只 · ${((performance.now()-start)/1000).toFixed(2)} 秒 · ${saved?saved+' 只资金流沿用同日快照':all.filter(b=>b.flow!=null).length+' 只含净流入'}`)
   }catch{
     if(snapshot){pick(snapshot===latest?'':snapshot.day);render()}
     toast('本次刷新未取得完整行情，已保留原数据')
@@ -172,8 +173,9 @@ function statusLine(){
   const status=historical?'历史归档':offline?'离线快照':stale?'最近快照':live?'按需刷新':fallbackFile?'内置快照':intraday?'盘中快照':'市场快照'
   $('state').textContent=status
   $('state').classList.toggle('warning',stale||historical||offline||fallbackFile&&!live)
-  const flow=all.filter(b=>b.flow!==null).length
-  $('sources').innerHTML=`<span>行情日 ${esc(snapshot.tradingDay??'待核实')}</span><span>采集于 ${esc(snapshot.fetched.slice(5,16))}</span><span class="${flow===all.length?'':'mutedOrange'}">${flow?'资金流 '+flow+'/'+all.length:'资金流暂缺'}</span>${icon('info',14)}`
+  const flow=all.filter(b=>b.flow!=null).length
+  const carried=all.some(b=>b.flowAsOf)
+  $('sources').innerHTML=`<span>行情日 ${esc(snapshot.tradingDay??'待核实')}</span><span>采集于 ${esc(snapshot.fetched.slice(5,16))}</span><span class="${flow===all.length&&!carried?'':'mutedOrange'}">${flow?'资金流 '+flow+'/'+all.length+(carried?' *':''):'资金流暂缺'}</span>${icon('info',14)}`
 }
 const quick={
   up:b=>b.change>0,down:b=>b.change<0,high:b=>b.high,
@@ -496,6 +498,7 @@ function applyRule(store){
 function showSources(){
   if(!snapshot)return
   const s=snapshot.sources||{},flows=all.filter(b=>b.flow!=null).length
+  const carried=all.filter(b=>b.flowAsOf),daily=all.filter(b=>b.flowDaily)
   const coverage=[
     ['行情',snapshot.quoteSource||'公开报价'],['交易日',snapshot.tradingDay||'待核实'],['北京时间',snapshot.fetched],
     ['主力净流入',flows+' / '+all.length+' 只'],['正股涨幅',all.filter(b=>b.stockChange!=null).length+' / '+all.length+' 只'],
@@ -506,7 +509,9 @@ function showSources(){
   ]
   popup('数据与计算口径',`${offline?'<p class="notice">当前为独立离线快照，可搜索、筛选和保存标注。实时更新请使用部署站点或本地服务。</p>':''}
     <div class="stats">${coverage.map(([k,v])=>`<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div>
-    ${flows<all.length?'<p class="notice">未获得部分或全部当日主力资金流。缺值不参与对应阈值筛选，* 表示沿用同日底表。</p>':''}
+    ${carried.length?'<p class="notice">* 表示 '+carried.length+' 只沿用同日快照的净流入，最早采集于 '+esc(carried.map(b=>b.flowAsOf).sort()[0])+'。该时间可能早于行情刷新时间。</p>':''}
+    ${daily.length?'<p>'+daily.length+' 只净流入来自东方财富对应交易日的日线，已核对收盘价与成交额占比。</p>':''}
+    ${flows<all.length?'<p class="notice">暂缺的资金流不参与净流入榜和对应阈值筛选。</p>':''}
     <h3>行情与条款</h3><p>东方财富与新浪提供转债行情，腾讯补齐正股。成交额按人民币计，双低为现价加转股溢价率的百分数。≈ 标明估算值。集思录缺少计数时，使用可核实的触发价和未复权日线估计。盘中计数可能随收盘价变化。未确认的状态显示暂缺。</p>
     <h3>流通与风险</h3><p>流通估值取剩余规模减去最近披露的同名非机构股东持仓或前十大合计，最低为 0。可在详情校准。风险分按高、中、低每项 65、30、10 分累加，最高 100，分级以最高单项为准。风险分不表示违约概率。</p>
     <p>公告按公开时间排序，近 10 日包含采集当日。最新 100 条与底表合并，盘中可能不完整。请以交易所及发行人公告为准。</p>`)

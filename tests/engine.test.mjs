@@ -80,7 +80,7 @@ test('stock-only events, deduplication, ten calendar days, negative phrasing',()
  assert.equal(make({}, {},[{type:'强赎公告',level:'high',title:'提前赎回'}]).called,true)
 })
 test('same-day merge keeps timestamped missing flows, no stale flows or old assumptions across days',()=>{
- const snap=b=>({version:1,bonds:[b],day,news:[],fetched:day+' 14:00:00'})
+ const snap=b=>({version:1,bonds:[b],day,tradingDay:day,news:[],fetched:day+' 14:00:00'})
  const old=snap({...basic(),flow:13,flowPct:10})
  const fresh=snap({...basic(),remaining:3,holders:null,flow:null,redeem:{status:'unknown'}})
  const merged=fuse(fresh,old).bonds[0]
@@ -89,6 +89,12 @@ test('same-day merge keeps timestamped missing flows, no stale flows or old assu
  assert.equal(merged.redeem.asOf,old.fetched)
  const next=fuse({...fresh,day:'2026-12-30'},old).bonds[0]
  assert.equal(next.flow,null);assert.equal(next.redeem.status,'unknown')
+ assert.equal(fuse({...fresh,tradingDay:null},{...old,tradingDay:null}).bonds[0].flow,null)
+})
+test('flow rankings omit missing rows even if only some data exists, retaining genuine zeroes',()=>{
+ const rows=[{...basic(),flow:null},{...basic(),flow:0},{...basic(),flow:-3}]
+ assert.deepEqual(rankRows(rows,BUILTINS.flow).map(r=>r.flow),[0,-3])
+ assert.equal(rankRows(rows,BUILTINS.all).length,3)
 })
 test('escape text, CSV formula defense and validated imports',()=>{
  assert.equal(escapeHTML('<a "x">&'), '&lt;a &quot;x&quot;&gt;&amp;')

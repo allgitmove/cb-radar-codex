@@ -127,11 +127,11 @@ export function derive(raw,day,mode,note,events=[]){
   return Object.assign(b,evaluate(b))
 }
 export function rankRows(input,r){
-  const rows=input.filter(b=>!r.exclude.some(k=>b[k]) && r.filters.every(({key,op,value})=>{
+  const flowMetric=r.sort.length===1&&r.sort[0].key.startsWith('flow')?r.sort[0].key:null
+  const rows=input.filter(b=>(!flowMetric||Number.isFinite(b[flowMetric]))&&!r.exclude.some(k=>b[k]) && r.filters.every(({key,op,value})=>{
     const v=b[key]
     return Number.isFinite(v) && ({'>=':v>=value,'<=':v<=value,'>':v>value,'<':v<value})[op]
   })).map(b=>({...b,score:null}))
-  if(r.sort.length===1&&r.sort[0].key.startsWith('flow')&&!rows.some(b=>Number.isFinite(b[r.sort[0].key])))return []
   if(r.mode==='weighted'){
     const total=r.sort.reduce((s,c)=>s+c.weight,0)
     for (const {key,dir,weight} of r.sort){
@@ -179,8 +179,9 @@ export function fuse(live,base){
     b.holders=b.holders??prev.holders
     for(const k of ['rating','stockCode','stockName','convert','issue','listed','maturity'])b[k]??=prev[k]
     if(same){
-      if(b.flow==null&&prev.flow!=null){
+      if(b.flow==null&&prev.flow!=null&&validDay(live.tradingDay)){
         b.flow=prev.flow;b.flowPct=prev.flowPct;b.flowAsOf=prev.flowAsOf||base.fetched
+        if(prev.flowDaily){b.flowDaily=true;b.flowCheckedAt=prev.flowCheckedAt}
       }
       if(b.remaining==null&&prev.remaining!=null){b.remaining=prev.remaining;b.balanceAsOf=prev.balanceAsOf||base.fetched}
       for(const k of ['redeem','adjust'])if(b[k].status==='unknown' && prev[k].status!=='unknown')

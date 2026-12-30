@@ -2,6 +2,14 @@ name: Archive market snapshots
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/archive.yml'
+      - 'lib/market.mjs'
+      - 'scripts/archive.py'
+      - 'scripts/collect.mjs'
+      - 'scripts/backfill.py'
   schedule:
     # China Standard Time 12:17 / 15:18 / 15:47 / 20:19 / 21:43 (UTC +8).
     - cron: '17 4 * * 1-5'
@@ -46,10 +54,15 @@ jobs:
             git -C "$out" switch --orphan radar-data
             cp -R public/data/. "$out/"
           fi
+          publish_snapshot() {
+            git -C "$out" add -- latest.json index.json history/
+            if ! git -C "$out" diff --cached --quiet; then
+              git -C "$out" -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "$1"
+              git push origin "$(git -C "$out" rev-parse HEAD):refs/heads/radar-data"
+            fi
+          }
           python scripts/archive.py --out "$out"
-          git -C "$out" add -- latest.json index.json history/
-          if ! git -C "$out" diff --cached --quiet; then
-            git -C "$out" -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Archive market snapshot"
-            git push origin "$(git -C "$out" rev-parse HEAD):refs/heads/radar-data"
-          fi
+          publish_snapshot "Archive market snapshot"
+          python scripts/backfill.py --out "$out"
+          publish_snapshot "Backfill verified daily fund flows"
 
