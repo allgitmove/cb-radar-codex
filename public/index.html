@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>转债雷达 · CB Radar</title>
+<link rel="icon" href="./mark.svg">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header><div class="wrap top">
+  <div class="brand"><img width="36" height="36" src="./mark.svg" alt=""><b>转债雷达</b><span>CB RADAR</span></div>
+  <nav aria-label="栏目" id="tabs"></nav>
+  <div class="actions">
+    <label class="datebtn" title="切换历史快照"><i data-icon="calendar"></i><select id="day" aria-label="快照日期"><option>最新快照</option></select><i data-icon="down"></i></label>
+    <button class="primary" id="refresh"><i data-icon="refresh"></i><span>刷新最新数据</span></button>
+    <button class="iconbtn" id="theme" title="切换深浅色" aria-label="切换深浅色"></button>
+    <button class="iconbtn" id="more" title="数据与备份" aria-label="数据与备份"><i data-icon="more"></i></button>
+  </div>
+</div></header>
+<main class="wrap">
+  <section id="status" class="status"><div class="titleline"><h1>市场概览</h1><span class="state" id="state">正在加载</span></div><button id="sources" class="quiet"></button></section>
+  <section class="kpis" id="kpis" aria-label="市场概览快捷筛选"></section>
+  <section class="ticker" id="ticker" hidden></section>
+  <section class="panel" id="panel">
+    <div id="toolbar" class="toolbar" hidden></div>
+    <div id="filters" hidden></div>
+    <div id="view"><div class="loading"><i data-icon="refresh"></i>正在载入市场快照…</div></div>
+    <div id="bottom" hidden></div>
+  </section>
+  <footer><span>公开数据仅供研究，条款与持仓以发行人最新披露为准。</span><button class="quiet" data-action="sources">数据来源与计算口径 <i data-icon="info"></i></button></footer>
+</main>
+<dialog id="drawer" aria-labelledby="drawerTitle"></dialog>
+<dialog id="popup" aria-labelledby="popupTitle"></dialog>
+<input hidden type="file" id="import" accept="application/json,.json">
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+name: Archive market snapshots
+
+on:
+  workflow_dispatch:
+  schedule:
+    # China Standard Time 12:17 / 15:18 / 15:47 / 20:19 / 21:43 (UTC +8).
+    - cron: '17 4 * * 1-5'
+    - cron: '18,47 7 * * 1-5'
+    - cron: '19 12 * * 1-5'
+    - cron: '43 13 * * 1-5'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radar-archive
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Run deterministic tests
+        run: |
+          node --test tests/engine.test.mjs
+          python -m unittest discover -s tests
+      - name: Publish data on a separate branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/radar-feed"
+          if git ls-remote --exit-code --heads origin refs/heads/radar-data >/dev/null; then
+            git fetch --depth=1 origin refs/heads/radar-data
+            git worktree add --detach "$out" FETCH_HEAD
+          else
+            git worktree add --detach "$out" HEAD
+            git -C "$out" switch --orphan radar-data
+            cp -R public/data/. "$out/"
+          fi
+          python scripts/archive.py --out "$out"
+          git -C "$out" add -- latest.json index.json history/
+          if ! git -C "$out" diff --cached --quiet; then
+            git -C "$out" -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Archive market snapshot"
+            git push origin "$(git -C "$out" rev-parse HEAD):refs/heads/radar-data"
+          fi
+
